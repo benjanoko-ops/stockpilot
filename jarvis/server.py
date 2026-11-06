@@ -17,6 +17,8 @@ from .config import Settings
 from .db import Database
 from .providers import make_provider
 from .tools.builtin import register_builtin
+from .tools.business import register_business
+from .tools.documents import register_documents
 from .tools.registry import Executor
 
 DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard"
@@ -65,6 +67,8 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
 
     ex = Executor(db, approve_writes=settings.approve_writes, on_event=broadcast)
     register_builtin(ex, settings, db)
+    register_documents(ex, settings)
+    register_business(ex, settings, db)
     agent = Agent(db, ex, provider or make_provider(settings))
     db.audit("system", "start", {"version": __version__, "provider": agent.provider.name})
 

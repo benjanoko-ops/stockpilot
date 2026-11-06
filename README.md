@@ -7,12 +7,14 @@ Modularer deutschsprachiger Desktop-Assistent. Lokal (127.0.0.1), Token-geschüt
 2. `start_jarvis.bat` – installiert Abhängigkeiten, startet Server, zeigt die Dashboard-URL mit Token.
 3. Tests: `python -m pytest -q`
 
-## Was in v0.1 funktioniert (getestet, 17 Tests)
+## Was in v0.1 funktioniert (getestet, 23 Tests)
 - FastAPI-Server, REST + WebSocket, SQLite, Dashboard (dunkel, Konsole, Freigaben, Agenten, Audit, Not-Aus)
 - Sicherheit: Token-Auth, Ordner-Sandbox (inkl. Symlink-Schutz), Freigabepflicht für Schreiben/Extern/Finanziell,
   Not-Aus (persistent), manipulationssicheres Audit-Log (Hash-Kette), Secret-Schwärzung, Prompt-Injection-Erkennung,
   Backup-Endpoint
 - Werkzeuge: Dateien (listen/lesen/schreiben mit .bak), Gedächtnis, Zeit, Systeminfo
+- Dokumente: PDF/Word/Excel lesen, NEUE Dateien erzeugen (nie überschreiben)
+- BB-Metallwerk: Materialdatenbank (ohne Standardpreise), Kalkulation mit Decimal (Netto/USt/Brutto), Angebots-ENTWURF als PDF nur bei vollständigen Preisen, E-Mail-Entwurf (.eml, kein Versand)
 - Modelle: Offline-Regelparser; OpenAI- und Ollama-Function-Calling (nur gegen simulierte API getestet)
 
 ## Noch NICHT vorhanden
