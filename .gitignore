@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+jarvis_system_report.json
+.pytest_cache/

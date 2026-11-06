@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS</title>
+<style>
+:root{--bg:#05080f;--panel:#0b1220;--line:#16314d;--cy:#38d6ff;--tx:#cfe8f7;--mut:#6b8aa3;--ok:#3ddc97;--warn:#ffb454;--bad:#ff5c6c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#0b2238,var(--bg) 60%);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:18px;letter-spacing:.35em;color:var(--cy);font-weight:600}
+.pill{padding:2px 10px;border:1px solid var(--line);border-radius:99px;color:var(--mut);font-size:12px}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}
+#estop{margin-left:auto;background:#3a0f16;color:#ff9aa5;border:1px solid var(--bad);padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer}
+#estop.on{background:var(--bad);color:#fff}
+main{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;padding:16px 20px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.2em;color:var(--mut);text-transform:uppercase;font-weight:600}
+canvas{width:100%;height:90px;display:block}
+#log{height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.m{padding:8px 10px;border-radius:8px;max-width:90%;white-space:pre-wrap;word-break:break-word}
+.m.u{align-self:flex-end;background:#10304a}.m.a{background:#0f1a2b;border:1px solid var(--line)}
+form{display:flex;gap:8px}input{flex:1;background:#08101c;border:1px solid var(--line);color:var(--tx);padding:10px;border-radius:6px}
+button{background:#0e3a55;color:var(--cy);border:1px solid var(--cy);padding:8px 14px;border-radius:6px;cursor:pointer}
+button.d{color:var(--bad);border-color:var(--bad);background:transparent}
+.row{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:space-between}
+.row code{color:var(--warn);word-break:break-all;font-size:12px}.mut{color:var(--mut);font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS</h1><span class="pill" id="conn">offline</span><span class="pill" id="prov">–</span><span class="pill" id="audit">Audit –</span>
+  <button id="estop">NOT-AUS</button>
+</header>
+<main>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section><h2>Sprache</h2><canvas id="wave"></canvas><div class="mut" id="voice">Aktivierungswort „Hey Jarvis“ folgt in Modul 2 (Realtime-Sprache). Text funktioniert bereits.</div></section>
+    <section><h2>Konsole</h2><div id="log"></div>
+      <form id="f"><input id="in" placeholder="z. B. „merk dir …“, „zeige Ordner“, „lies Datei x.txt“" autocomplete="off"><button>Senden</button></form></section>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section><h2>Freigaben / Aufgaben</h2><div id="appr" class="mut">keine offen</div></section>
+    <section><h2>Agenten</h2><div id="agents"></div></section>
+    <section><h2>Verlauf (Audit)</h2><div id="aud" style="max-height:240px;overflow:auto"></div></section>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tok=new URLSearchParams(location.hash.slice(1)).get('token')||localStorage.getItem('jt')||'';
+if(tok)localStorage.setItem('jt',tok);
+const H={Authorization:'Bearer '+tok,'Content-Type':'application/json'};
+const api=(p,o={})=>fetch('/api/'+p,{headers:H,...o}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function say(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('log').append(d);$('log').scrollTop=1e9}
+async function refresh(){
+  try{const s=await api('status');
+    $('conn').textContent='verbunden';$('conn').className='pill ok';$('prov').textContent='Modell: '+s.provider;
+    $('audit').textContent=s.audit_ok?'Audit intakt':'Audit MANIPULIERT';$('audit').className='pill '+(s.audit_ok?'ok':'bad');
+    $('estop').classList.toggle('on',s.estop);$('estop').textContent=s.estop?'NOT-AUS AKTIV – aufheben':'NOT-AUS';
+    window.ESTOP=s.estop;
+    $('agents').innerHTML=s.agents.map(a=>`<div class="row"><span><span class="dot"></span>${esc(a.name)}</span><span class="mut">${esc(a.state)}</span></div>`).join('');
+    const ap=await api('approvals?status=pending');
+    $('appr').innerHTML=ap.length?ap.map(a=>`<div class="row"><div><b>#${a.id} ${esc(a.tool)}</b> <span class="mut">(${esc(a.risk)})</span><br><code>${esc(a.args)}</code></div><div><button onclick="dec(${a.id},'approve')">Freigeben</button> <button class="d" onclick="dec(${a.id},'deny')">Ablehnen</button></div></div>`).join(''):'keine offen';
+    const au=await api('audit?limit=20');
+    $('aud').innerHTML=au.map(a=>`<div class="row"><span class="mut">${new Date(a.ts*1000).toLocaleTimeString()}</span><span>${esc(a.action)}</span><span class="mut">${esc(a.actor)}</span></div>`).join('');
+  }catch(e){$('conn').textContent='Token fehlt/ungültig';$('conn').className='pill bad'}
+}
+async function dec(id,d){const r=await api(`approvals/${id}/${d}`,{method:'POST'});say(d==='approve'?(r.status==='ok'?'Ausgeführt: Freigabe #'+id:'Fehler: '+(r.error||r.status)):'Abgelehnt: #'+id,'a');refresh()}
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('in').value.trim();if(!t)return;$('in').value='';say(t,'u');
+  try{const r=await api('chat',{method:'POST',body:JSON.stringify({text:t})});say(r.reply,'a')}catch(e){say('Fehler: '+e.message,'a')}refresh()};
+$('estop').onclick=async()=>{await api('estop',{method:'POST',body:JSON.stringify({on:!window.ESTOP})});refresh()};
+// Sprachvisualisierung (Ruhezustand; Mikrofonpegel folgt mit Modul 2)
+const cv=$('wave'),cx=cv.getContext('2d');let t=0;
+function draw(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;cx.strokeStyle='#38d6ff';cx.lineWidth=2;cx.beginPath();
+  for(let x=0;x<cv.width;x+=3){const y=cv.height/2+Math.sin(x/28+t)*6*Math.sin(t/3+x/200);x?cx.lineTo(x,y):cx.moveTo(x,y)}
+  cx.stroke();t+=.05;requestAnimationFrame(draw)}draw();
+refresh();setInterval(refresh,4000);
+try{const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?token='+encodeURIComponent(tok));
+  ws.onmessage=ev=>{const m=JSON.parse(ev.data);if(m.type!=='hello')refresh()}}catch(e){}
+</script>
+</body>
+</html>
