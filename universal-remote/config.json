@@ -1,0 +1,17 @@
+{
+  "pin": "1234",
+  "devices": {
+    "demo": { "name": "Demo-Gerät (ohne Funktion)", "type": "demo" },
+
+    "roku_wohnzimmer": { "name": "Roku (Beispiel)", "type": "roku", "host": "192.168.1.50" },
+    "androidtv": { "name": "Android TV (Beispiel)", "type": "adb", "host": "192.168.1.51" },
+    "pc": { "name": "PC einschalten (Beispiel)", "type": "wol", "mac": "AA:BB:CC:DD:EE:FF" },
+    "lampe": {
+      "name": "Lampe via Home Assistant (Beispiel)",
+      "type": "http",
+      "commands": {
+        "power": { "url": "http://192.168.1.10:8123/api/webhook/lampe_toggle", "method": "POST" }
+      }
+    }
+  }
+}

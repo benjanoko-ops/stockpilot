@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#111418"><link rel="manifest" href="/manifest.json">
+<title>Fernbedienung</title>
+<style>
+:root{--bg:#111418;--k:#232a33;--kh:#34404d;--t:#e8edf2;--ac:#4d9bff;--red:#e5484d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:16px 16px 28px;max-width:420px;margin-inline:auto}
+select{width:100%;padding:14px;border-radius:12px;background:var(--k);color:var(--t);border:0;font-size:17px;margin-bottom:16px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+button{height:64px;border:0;border-radius:16px;background:var(--k);color:var(--t);font-size:22px;touch-action:manipulation}
+button:active{background:var(--kh);transform:scale(.96)}
+.p{background:var(--red)}.ok{background:var(--ac);color:#fff;font-weight:700;font-size:18px}
+.s{font-size:15px}.e{visibility:hidden}
+#st{text-align:center;height:22px;color:#8a97a6;font-size:14px}
+#pin{display:none;text-align:center}#pin input{width:100%;padding:14px;font-size:20px;text-align:center;border-radius:12px;border:0;background:var(--k);color:var(--t);margin-bottom:10px}
+</style></head><body>
+<div id="pin"><p>PIN eingeben</p><input id="pi" type="password" inputmode="numeric"><button style="width:100%" onclick="setPin()">OK</button></div>
+<div id="app" style="display:none">
+<select id="dev"></select>
+<div class="g">
+ <button class="p" data-k="power">⏻</button><button data-k="mute">🔇</button><button data-k="home">⌂</button>
+</div>
+<div class="g">
+ <span class="e"></span><button data-k="up">▲</button><span class="e"></span>
+ <button data-k="left">◀</button><button class="ok" data-k="ok">OK</button><button data-k="right">▶</button>
+ <button data-k="back">↩</button><button data-k="down">▼</button><button data-k="menu">☰</button>
+</div>
+<div class="g">
+ <button data-k="vol_up">VOL +</button><button data-k="prev">⏪</button><button data-k="ch_up">CH +</button>
+ <button data-k="vol_down">VOL −</button><button data-k="play">⏯</button><button data-k="ch_down">CH −</button>
+</div>
+<div class="g" id="extra"></div>
+<div id="st"></div></div>
+<script>
+let pin=localStorage.pin||"",devs=[];const $=s=>document.querySelector(s);
+const H=()=>({"X-Pin":pin,"Content-Type":"application/json"});
+function msg(t,bad){const s=$("#st");s.textContent=t;s.style.color=bad?"#ff8589":"#8a97a6";}
+async function init(){
+ const st=await (await fetch("/api/status")).json();
+ const r=await fetch("/api/devices",{headers:H()});
+ if(r.status==401){$("#pin").style.display="block";$("#app").style.display="none";return}
+ devs=await r.json();$("#pin").style.display="none";$("#app").style.display="block";
+ $("#dev").innerHTML=devs.map(d=>`<option value="${d.id}">${d.name}</option>`).join("");
+ if(localStorage.dev)$("#dev").value=localStorage.dev;
+ $("#dev").onchange=()=>{localStorage.dev=$("#dev").value;render()};render();
+}
+function render(){ // bei HTTP-Geräten Tasten, die nicht belegt sind, abdunkeln; benutzerdef. Tasten extra
+ const d=devs.find(x=>x.id==$("#dev").value),std=[...document.querySelectorAll("[data-k]")].map(b=>b.dataset.k);
+ document.querySelectorAll("[data-k]").forEach(b=>b.style.opacity=(d&&d.keys&&!d.keys.includes(b.dataset.k))?.3:1);
+ $("#extra").innerHTML=(d&&d.keys||[]).filter(k=>!std.includes(k)).map(k=>`<button class="s" data-k="${k}">${k}</button>`).join("");
+}
+function setPin(){pin=$("#pi").value;localStorage.pin=pin;init()}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-k]");if(!b)return;
+ navigator.vibrate&&navigator.vibrate(15);
+ try{const r=await fetch("/api/send",{method:"POST",headers:H(),body:JSON.stringify({device:$("#dev").value,key:b.dataset.k})});
+  const j=await r.json();msg(r.ok?"✓ "+b.dataset.k:"✗ "+j.error,!r.ok)}catch(x){msg("Server nicht erreichbar",1)}
+});
+init();
+</script></body></html>
