@@ -21,3 +21,8 @@ Modularer deutschsprachiger Desktop-Assistent. Lokal (127.0.0.1), Token-geschüt
 Hey-Jarvis/Realtime-Sprache, Agents SDK, UI-Automation/Maus/Tastatur, Bildschirmverständnis, PDF/Excel/Word,
 Playwright, E-Mail, Lexware/Kalkulation, Maps, Shopify, Spotify/YouTube, n8n/MCP, React-Dashboard, PostgreSQL.
 Siehe ROADMAP.md.
+
+## OpenJarvis (optionaler lokaler Modell-Baustein)
+Geführte Windows-Einrichtung: `scripts/openjarvis/Setup-OpenJarvis.ps1`, Anleitung in
+`docs/OpenJarvis-Windows-Einrichtung.md` (jeder Schritt erklärt, Admin-Schritte nur mit „JA“,
+kein Autostart, Nutzungsstatistik aus).
