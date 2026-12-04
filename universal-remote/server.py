@@ -84,8 +84,8 @@ def samsung_send(device, key):
                       f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {wskey}\r\n"
                       f"Sec-WebSocket-Version: 13\r\n\r\n").encode())
         resp = b""
-        while b"\r\n\r\n" not in resp:
-            resp += sock.recv(1024)
+        while not resp.endswith(b"\r\n\r\n"):  # byteweise, damit keine WS-Frames verschluckt werden
+            resp += _recvn(sock, 1)
         if b" 101 " not in resp.split(b"\r\n")[0]:
             raise ConnectionError("TV lehnt Verbindung ab (WebSocket)")
         sock.settimeout(30 if not tokens.get(host) else 8)  # 1. Mal: Zeit zum Bestätigen am TV
