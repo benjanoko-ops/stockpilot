@@ -4,7 +4,7 @@
 Start:  python3 server.py            (Port 8080, Konfig: config.json)
 Handy:  im selben WLAN  http://<PC-IP>:8080  öffnen -> "Zum Startbildschirm".
 """
-import json, os, socket, subprocess, sys, urllib.request, hmac
+import base64, json, os, socket, ssl, struct, subprocess, sys, time, urllib.request, hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +18,100 @@ ROKU_KEYS = {"power": "Power", "up": "Up", "down": "Down", "left": "Left", "righ
              "ok": "Select", "back": "Back", "home": "Home", "menu": "Info",
              "vol_up": "VolumeUp", "vol_down": "VolumeDown", "mute": "VolumeMute",
              "play": "Play", "next": "Fwd", "prev": "Rev", "ch_up": "ChannelUp", "ch_down": "ChannelDown"}
+
+
+# Samsung Smart TV (Tizen, ca. 2016+): WebSocket-API. Beim ersten Mal muss am TV "Zulassen" gewählt werden.
+SAMSUNG_KEYS = {"power": "KEY_POWER", "up": "KEY_UP", "down": "KEY_DOWN", "left": "KEY_LEFT",
+                "right": "KEY_RIGHT", "ok": "KEY_ENTER", "back": "KEY_RETURN", "home": "KEY_HOME",
+                "menu": "KEY_MENU", "vol_up": "KEY_VOLUP", "vol_down": "KEY_VOLDOWN", "mute": "KEY_MUTE",
+                "play": "KEY_PLAY", "next": "KEY_FF", "prev": "KEY_REWIND", "ch_up": "KEY_CHUP",
+                "ch_down": "KEY_CHDOWN", "source": "KEY_SOURCE", "info": "KEY_INFO", "guide": "KEY_GUIDE",
+                "pause": "KEY_PAUSE", "stop": "KEY_STOP", "hdmi": "KEY_HDMI"}
+TOKENS = os.path.join(BASE, "tokens.json")
+
+
+def _ws_send(sock, text):
+    d = text.encode()
+    n = len(d)
+    hdr = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n))
+    mask = os.urandom(4)
+    sock.sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(d)))
+
+
+def _recvn(sock, n):
+    buf = b""
+    while len(buf) < n:
+        c = sock.recv(n - len(buf))
+        if not c:
+            raise ConnectionError("Verbindung geschlossen")
+        buf += c
+    return buf
+
+
+def _ws_recv(sock):
+    b1, b2 = _recvn(sock, 2)
+    n = b2 & 0x7F
+    if n == 126:
+        n = struct.unpack(">H", _recvn(sock, 2))[0]
+    elif n == 127:
+        n = struct.unpack(">Q", _recvn(sock, 8))[0]
+    return b1 & 0x0F, _recvn(sock, n)
+
+
+def samsung_send(device, key):
+    if key not in SAMSUNG_KEYS:
+        raise ValueError("Taste nicht unterstützt")
+    host, use_ssl = device["host"], device.get("ssl", True)
+    port = device.get("port", 8002 if use_ssl else 8001)
+    tokens = json.load(open(TOKENS)) if os.path.exists(TOKENS) else {}
+    q = "name=" + base64.b64encode(b"Handy-Fernbedienung").decode()
+    if tokens.get(host):
+        q += "&token=" + tokens[host]
+    try:
+        sock = socket.create_connection((host, port), timeout=5)
+    except OSError:
+        if key == "power" and device.get("mac"):  # TV aus -> per Wake-on-LAN einschalten
+            wol(device["mac"])
+            return "wol"
+        raise
+    try:
+        if use_ssl:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # TV hat selbstsigniertes Zertifikat
+            sock = ctx.wrap_socket(sock, server_hostname=host)
+        wskey = base64.b64encode(os.urandom(16)).decode()
+        sock.sendall((f"GET /api/v2/channels/samsung.remote.control?{q} HTTP/1.1\r\nHost: {host}:{port}\r\n"
+                      f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {wskey}\r\n"
+                      f"Sec-WebSocket-Version: 13\r\n\r\n").encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            resp += sock.recv(1024)
+        if b" 101 " not in resp.split(b"\r\n")[0]:
+            raise ConnectionError("TV lehnt Verbindung ab (WebSocket)")
+        sock.settimeout(30 if not tokens.get(host) else 8)  # 1. Mal: Zeit zum Bestätigen am TV
+        deadline = time.time() + sock.gettimeout()
+        while True:
+            if time.time() > deadline:
+                raise TimeoutError("Keine Bestätigung vom TV – am TV 'Zulassen' wählen")
+            op, payload = _ws_recv(sock)
+            if op != 1:
+                continue
+            msg = json.loads(payload)
+            ev = msg.get("event")
+            if ev == "ms.channel.connect":
+                tok = (msg.get("data") or {}).get("token")
+                if tok:
+                    tokens[host] = tok
+                    json.dump(tokens, open(TOKENS, "w"))
+                break
+            if ev in ("ms.channel.timeOut", "ms.error"):
+                raise PermissionError("TV hat die Verbindung nicht zugelassen")
+        _ws_send(sock, json.dumps({"method": "ms.remote.control", "params": {
+            "Cmd": "Click", "DataOfCmd": SAMSUNG_KEYS[key], "Option": "false", "TypeOfRemote": "SendRemoteKey"}}))
+        time.sleep(0.15)
+        return "ok"
+    finally:
+        sock.close()
 
 
 def load():
@@ -49,6 +143,8 @@ def send(device, key):
         if key not in ROKU_KEYS:
             raise ValueError("Taste nicht unterstützt")
         return http_call(f"http://{device['host']}:8060/keypress/{ROKU_KEYS[key]}", "POST")
+    if t == "samsung":
+        return samsung_send(device, key)
     if t == "adb":  # Android TV / Fire TV / Shield (ADB-Debugging am Gerät aktivieren)
         if key not in ADB_KEYS:
             raise ValueError("Taste nicht unterstützt")

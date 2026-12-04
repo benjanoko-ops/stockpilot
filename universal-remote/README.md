@@ -10,6 +10,7 @@ PIN und Geräte in `config.json` anpassen (Standard-PIN 1234 – ändern!).
 ## Geräte-Typen
 | type | für | Voraussetzung |
 |---|---|---|
+| `samsung` | Samsung Smart TV (Tizen, ca. 2016+) | IP eintragen; „Einstellungen > Allgemein > Externe Geräteverwaltung > Geräteverbindungsmanager" auf „Erste Mal fragen"; beim ersten Tastendruck am TV „Zulassen"; optional `mac` für Einschalten per WOL |
 | `roku` | Roku-Geräte/TVs | IP eintragen |
 | `adb` | Android TV, Fire TV, Shield | `adb` installiert, ADB-Debugging am Gerät an |
 | `wol` | PC/TV einschalten | Wake-on-LAN am Gerät aktiv, MAC eintragen |

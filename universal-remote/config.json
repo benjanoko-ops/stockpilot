@@ -3,6 +3,7 @@
   "devices": {
     "demo": { "name": "Demo-Gerät (ohne Funktion)", "type": "demo" },
 
+    "samsung_tv": { "name": "Samsung TV", "type": "samsung", "host": "192.168.1.60", "mac": "" },
     "roku_wohnzimmer": { "name": "Roku (Beispiel)", "type": "roku", "host": "192.168.1.50" },
     "androidtv": { "name": "Android TV (Beispiel)", "type": "adb", "host": "192.168.1.51" },
     "pc": { "name": "PC einschalten (Beispiel)", "type": "wol", "mac": "AA:BB:CC:DD:EE:FF" },

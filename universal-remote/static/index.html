@@ -49,7 +49,8 @@ async function init(){
 function render(){ // bei HTTP-Geräten Tasten, die nicht belegt sind, abdunkeln; benutzerdef. Tasten extra
  const d=devs.find(x=>x.id==$("#dev").value),std=[...document.querySelectorAll("[data-k]")].map(b=>b.dataset.k);
  document.querySelectorAll("[data-k]").forEach(b=>b.style.opacity=(d&&d.keys&&!d.keys.includes(b.dataset.k))?.3:1);
- $("#extra").innerHTML=(d&&d.keys||[]).filter(k=>!std.includes(k)).map(k=>`<button class="s" data-k="${k}">${k}</button>`).join("");
+ const src=d&&d.type=="samsung"?`<button class="s" data-k="source">Quelle</button><button class="s" data-k="info">Info</button><button class="s" data-k="guide">Guide</button>`:"";
+ $("#extra").innerHTML=src+(d&&d.keys||[]).filter(k=>!std.includes(k)).map(k=>`<button class="s" data-k="${k}">${k}</button>`).join("");
 }
 function setPin(){pin=$("#pi").value;localStorage.pin=pin;init()}
 document.addEventListener("click",async e=>{
